@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>新規登録 | 契約/ライセンス</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <style>
+    .container{max-width:900px;margin:24px auto;padding:0 16px}
+    form .row{display:grid;grid-template-columns:160px 1fr;gap:8px 12px;margin-bottom:10px}
+    textarea{min-height:160px}
+    .actions{display:flex;gap:12px;margin-top:12px}
+    a.link{color:var(--accent);text-decoration:none}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>新規登録</h1>
+  </header>
+
+  <div class="container">
+    <p><a class="link" href="/">← 検索へ戻る</a></p>
+
+    <!-- ▼ フォームはすべての入力を内包させる -->
+    <form id="createForm">
+      <div class="row">
+        <label for="title">タイトル<span style="color:#f66">*</span></label>
+        <input id="title" required />
+      </div>
+
+      <div class="row">
+        <label for="doc_type">種別<span style="color:#f66">*</span></label>
+        <select id="doc_type" required>
+          <option value="contract">contract</option>
+          <option value="license">license</option>
+        </select>
+      </div>
+
+      <div class="row">
+        <label for="counterparties">相手先</label>
+        <input id="counterparties" placeholder="ACME, Inc." />
+      </div>
+
+      <div class="row">
+        <label for="executed_on">締結日</label>
+        <input id="executed_on" type="date" />
+      </div>
+
+      <div class="row">
+        <label for="status">ステータス</label>
+        <select id="status">
+          <option value="draft">draft</option>
+          <option value="active" selected>active</option>
+          <option value="expired">expired</option>
+          <option value="terminated">terminated</option>
+          <option value="pending">pending</option>
+        </select>
+      </div>
+
+      <div class="row">
+        <label for="tags">タグ</label>
+        <input id="tags" placeholder="カンマ区切り" />
+      </div>
+
+      <div class="row">
+        <label for="storage_path">ファイルパス</label>
+        <input id="storage_path" placeholder="files/xxxx.pdf（backend/files に配置）" />
+      </div>
+
+      <div class="row">
+        <label for="content">本文テキスト</label>
+        <textarea id="content" placeholder="全文検索させたい本文（任意）"></textarea>
+      </div>
+
+      <div class="actions">
+        <button type="submit">登録</button>
+        <button type="reset" class="ghost">リセット</button>
+      </div>
+
+      <p id="msg" style="color:var(--muted)"></p>
+    </form>
+  </div>
+
+  <script>
+    const qs = (s) => document.querySelector(s);
+
+    document.getElementById('createForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const payload = {
+        title: qs('#title').value.trim(),
+        doc_type: qs('#doc_type').value,
+        counterparties: qs('#counterparties').value.trim() || null,
+        executed_on: qs('#executed_on').value || null,
+        status: qs('#status').value,
+        tags: qs('#tags').value.trim() || null,
+        storage_path: qs('#storage_path').value.trim() || null,
+      };
+
+      // 必須チェック（フロント側の保険）
+      if (!payload.title || !payload.doc_type) {
+        qs('#msg').textContent = 'タイトルと種別は必須です。';
+        return;
+      }
+
+      // 1) documents へ登録
+      const res = await fetch('/api/documents', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { qs('#msg').textContent = 'エラー: ' + (data.error || res.statusText); return; }
+
+      const newId = data.id;
+      const content = qs('#content').value;
+      if (content && content.trim().length > 0) {
+        const res2 = await fetch(`/api/documents/${newId}/text`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ content })
+        });
+        if (!res2.ok) {
+          const d = await res2.json().catch(() => ({}));
+          qs('#msg').textContent = '登録（本文）に失敗: ' + (d.error || res2.statusText);
+          return;
+        }
+      }
+
+      qs('#msg').textContent = `登録しました（ID: ${newId}）。検索画面で確認できます。`;
+      e.target.reset();
+    });
+  </script>
+</body>
+</html>

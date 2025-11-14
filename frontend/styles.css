@@ -1,0 +1,43 @@
+:root { --bg:#0b0c10; --card:#16181d; --text:#e8eaed; --muted:#aeb4bc; --accent:#66ccff; --line:#22262e; }
+*{ box-sizing:border-box; }
+body{ margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif; color:var(--text); background:var(--bg); }
+header{ padding:16px 20px; border-bottom:1px solid var(--line); background:linear-gradient(180deg,#0f1116,#0c0e12); }
+h1{ margin:0; font-size:20px; }
+
+
+.search-panel{ padding:16px 20px; }
+.row{ display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-bottom:10px; }
+label{ color:var(--muted); font-size:14px; }
+input,select,button{ background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+input[type="date"]{ padding:8px 10px; }
+button{ cursor:pointer; }
+button.ghost{ background:transparent; }
+
+
+.results{ padding:0 20px 40px; }
+#summary{ margin:10px 0; color:var(--muted); }
+
+
+#resultTable{ width:100%; border-collapse:collapse; }
+#resultTable th,#resultTable td{ border-bottom:1px solid var(--line); padding:10px; text-align:left; }
+#resultTable thead th{ position:sticky; top:0; background:#0f1116; z-index:1; }
+.status{ padding:2px 8px; border-radius:999px; font-size:12px; border:1px solid var(--line); }
+.status.active{ background:#11331f; }
+.status.expired{ background:#331d1b; }
+.status.terminated{ background:#331b2e; }
+.status.pending{ background:#2b2f1f; }
+.status.draft{ background:#242833; }
+
+
+.pager{ display:flex; gap:12px; align-items:center; margin-top:16px; }
+
+
+/* 詳細ダイアログ */
+dialog{ border:none; border-radius:14px; padding:0; background:transparent; }
+dialog::backdrop{ background:rgba(0,0,0,.6); }
+dialog article{ background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; width:min(900px, 92vw); max-height:80vh; overflow:auto; }
+dialog h3{ margin:0 0 6px; }
+.meta{ display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:6px 16px; color:var(--muted); margin-bottom:10px; }
+.content{ background:#0f1116; border:1px solid var(--line); border-radius:10px; padding:10px; }
+.actions{ display:flex; justify-content:space-between; align-items:center; margin-top:12px; }
+.actions a{ color:var(--accent); text-decoration:none; }

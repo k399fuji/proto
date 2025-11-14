@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>契約/ライセンス 検索</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <link rel="icon" href="./favicon.ico">
+</head>
+<body>
+  <header>
+    <h1>契約/ライセンス 検索</h1>
+  </header>
+
+  <section class="search-panel">
+    <form id="searchForm">
+      <div class="row">
+        <label>フリーワード</label>
+        <input type="text" id="q" placeholder="タイトル・相手先・タグ・本文..." />
+      </div>
+      <div class="row">
+        <label>種別</label>
+        <select id="type">
+          <option value="">すべて</option>
+          <option value="contract">契約</option>
+          <option value="license">ライセンス</option>
+        </select>
+
+        <label>ステータス</label>
+        <select id="status">
+          <option value="">すべて</option>
+          <option value="draft">draft</option>
+          <option value="active">active</option>
+          <option value="expired">expired</option>
+          <option value="terminated">terminated</option>
+          <option value="pending">pending</option>
+        </select>
+
+        <label>期間</label>
+        <input type="date" id="date_from" />
+        <span>〜</span>
+        <input type="date" id="date_to" />
+
+        <label>並び</label>
+        <select id="sort">
+          <option value="executed_on_desc">締結日(新→古)</option>
+          <option value="executed_on_asc">締結日(古→新)</option>
+          <option value="title_asc">タイトルA→Z</option>
+          <option value="title_desc">タイトルZ→A</option>
+        </select>
+      </div>
+      <div class="row">
+        <button type="submit">検索</button>
+        <button type="button" id="resetBtn" class="ghost">クリア</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="results">
+    <div id="summary"></div>
+    <table id="resultTable">
+      <thead>
+        <tr>
+          <th>タイトル</th>
+          <th>種別</th>
+          <th>相手先</th>
+          <th>締結日</th>
+          <th>ステータス</th>
+          <th>タグ</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+
+    <div class="pager">
+      <button id="prev">前へ</button>
+      <span id="pageInfo"></span>
+      <button id="next">次へ</button>
+    </div>
+  </section>
+
+  <dialog id="detailDialog">
+    <article>
+      <h3 id="d_title"></h3>
+      <div class="meta" id="d_meta"></div>
+      <div class="content">
+        <pre id="d_text" style="white-space: pre-wrap"></pre>
+      </div>
+      <div class="actions">
+        <a id="d_file" href="#" target="_blank">実ファイルを開く</a>
+        <button id="closeDialog">閉じる</button>
+      </div>
+    </article>
+  </dialog>
+
+  <script>
+    let currentPage = 1;
+    const pageSize = 10;
+
+    const qs = (sel) => document.querySelector(sel);
+    const qsa = (sel) => Array.from(document.querySelectorAll(sel));
+
+    async function search(page = 1) {
+      const q = qs('#q').value.trim();
+      const type = qs('#type').value;
+      const status = qs('#status').value;
+      const date_from = qs('#date_from').value;
+      const date_to = qs('#date_to').value;
+      const sort = qs('#sort').value;
+
+      const params = new URLSearchParams({ page, pageSize, sort });
+      if (q) params.append('q', q);
+      if (type) params.append('type', type);
+      if (status) params.append('status', status);
+      if (date_from) params.append('date_from', date_from);
+      if (date_to) params.append('date_to', date_to);
+
+      const res = await fetch(`/api/documents?${params.toString()}`);
+      const data = await res.json();
+
+      const tbody = qs('#resultTable tbody');
+      tbody.innerHTML = '';
+      data.results.forEach(r => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${escapeHtml(r.title)}</td>
+          <td>${r.doc_type}</td>
+          <td>${escapeHtml(r.counterparties || '')}</td>
+          <td>${r.executed_on || ''}</td>
+          <td><span class="status ${r.status}">${r.status}</span></td>
+          <td>${escapeHtml(r.tags || '')}</td>
+          <td><button data-id="${r.id}" class="detailBtn">詳細</button></td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      qs('#summary').textContent = `合計 ${data.total} 件`;
+      qs('#pageInfo').textContent = `${data.page} / ${Math.ceil(data.total / data.pageSize) || 1}`;
+      currentPage = data.page;
+
+      qsa('.detailBtn').forEach(btn => btn.addEventListener('click', onOpenDetail));
+    }
+
+    async function onOpenDetail(e) {
+      const id = e.currentTarget.getAttribute('data-id');
+      const [meta, text] = await Promise.all([
+        fetch(`/api/documents/${id}`).then(r => r.json()),
+        fetch(`/api/documents/${id}/text`).then(r => r.json())
+      ]);
+
+      qs('#d_title').textContent = meta.title;
+      qs('#d_meta').innerHTML = `
+        <div><strong>種別:</strong> ${meta.doc_type}</div>
+        <div><strong>相手先:</strong> ${escapeHtml(meta.counterparties || '')}</div>
+        <div><strong>締結日:</strong> ${meta.executed_on || ''}</div>
+        <div><strong>ステータス:</strong> <span class="status ${meta.status}">${meta.status}</span></div>
+        <div><strong>タグ:</strong> ${escapeHtml(meta.tags || '')}</div>
+      `;
+      qs('#d_text').textContent = (text && text.content) ? text.content : '（本文テキスト未登録）';
+
+      const a = qs('#d_file');
+      if (meta.storage_path) {
+        const fname = meta.storage_path.split('/').pop();
+        a.href = `/files/${encodeURIComponent(fname)}`;
+        a.style.display = '';
+      } else {
+        a.href = '#';
+        a.style.display = 'none';
+      }
+
+      qs('#detailDialog').showModal();
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
+    }
+
+    document.getElementById('searchForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      search(1);
+    });
+
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      qsa('#searchForm input, #searchForm select').forEach(el => { if (el.type !== 'button') el.value = ''; });
+      search(1);
+    });
+
+    document.getElementById('prev').addEventListener('click', () => {
+      if (currentPage > 1) search(currentPage - 1);
+    });
+    document.getElementById('next').addEventListener('click', () => {
+      const total = parseInt((qs('#summary').textContent.match(/\d+/) || [0])[0], 10) || 0;
+      const maxPage = Math.max(1, Math.ceil(total / pageSize));
+      if (currentPage < maxPage) search(currentPage + 1);
+    });
+
+    document.getElementById('closeDialog').addEventListener('click', () => qs('#detailDialog').close());
+
+    // 初期検索
+    search(1);
+  </script>
+</body>
+</html>
